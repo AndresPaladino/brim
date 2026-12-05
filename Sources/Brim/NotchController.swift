@@ -1,5 +1,7 @@
 import AppKit
+import Combine
 import SwiftUI
+import os
 
 /// Owns the shared services (keys, music, devices, Claude Code) and one island per display.
 @MainActor
@@ -10,6 +12,9 @@ final class NotchController {
     private var windows: [IslandWindow] = []
 
     private var keyTap: MediaKeyTap?
+    /// prefs.volumeHUD, readable from the key tap's thread.
+    private let keysOn = OSAllocatedUnfairLock(initialState: true)
+    private var keysOnSink: AnyCancellable?
     private var accessibilityObserver: NSObjectProtocol?
     private let nowPlaying = NowPlayingService()
     private let audioDevices = AudioDeviceMonitor()
@@ -24,9 +29,8 @@ final class NotchController {
         prefs.onMediaAtRestChange = { [weak self] in self?.presenter.updateMediaVisibility() }
         IslandMenu.shared.onOpenSettings = { [weak self] in self?.collapseAll() }
 
-        keyTap = MediaKeyTap { [weak self] key, fine in
-            MainActor.assumeIsolated { self?.handle(key, fine: fine) ?? false }
-        }
+        keysOnSink = prefs.$volumeHUD.sink { [keysOn] on in keysOn.withLock { $0 = on } }
+        keyTap = MediaKeyTap(handler: Self.keyHandler(for: self, keysOn: keysOn))
         startKeyTap()
 
         presenter.onLayoutChange = { [weak self] in self?.windows.forEach { $0.refreshHotRect() } }
@@ -324,23 +328,37 @@ final class NotchController {
         accessibilityObserver = nil
     }
 
-    private func handle(_ key: MediaKey, fine: Bool) -> Bool {
-        guard prefs.volumeHUD else { return false }
+    /// Runs on the tap's thread: decides at once whether Brim takes the key, so macOS never
+    /// waits on it, and leaves changing the level and showing the HUD to the main thread.
+    private nonisolated static func keyHandler(for owner: NotchController, keysOn: OSAllocatedUnfairLock<Bool>) -> MediaKeyTap.Handler {
+        { [weak owner] key, fine in
+            guard keysOn.withLock({ $0 }) else { return false }
+            switch key {
+            case .volumeUp, .volumeDown, .mute: guard SystemVolume.isControllable else { return false }
+            case .brightnessUp, .brightnessDown: guard DisplayBrightness.isControllable else { return false }
+            }
+            let owner = owner
+            DispatchQueue.main.async { MainActor.assumeIsolated { owner?.handle(key, fine: fine) } }
+            return true
+        }
+    }
+
+    private func handle(_ key: MediaKey, fine: Bool) {
+        guard prefs.volumeHUD else { return }
         switch key {
         case .volumeUp, .volumeDown, .mute:
-            guard SystemVolume.isControllable else { return false }
+            guard SystemVolume.isControllable else { return }
             let change = IslandPresenter.volumeChange(key, volume: SystemVolume.volume, muted: SystemVolume.isMuted, fine: fine)
             if let volume = change.setVolume { SystemVolume.volume = volume }
             if let muted = change.setMuted { SystemVolume.isMuted = muted }
             presenter.showHUD(HUDState(kind: .volume, level: Double(change.level), muted: change.muted), bump: change.atLimit)
 
         case .brightnessUp, .brightnessDown:
-            guard DisplayBrightness.isControllable else { return false }
+            guard DisplayBrightness.isControllable else { return }
             let old = DisplayBrightness.brightness
             let level = IslandPresenter.stepped(old, up: key == .brightnessUp, fine: fine)
             DisplayBrightness.brightness = level
             presenter.showHUD(HUDState(kind: .brightness, level: Double(level)), bump: level == old)
         }
-        return true
     }
 }

@@ -31,6 +31,8 @@
 	<string>15.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppSleepDisabled</key>
+	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Brim takes you to the terminal tab where Claude Code is waiting.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
