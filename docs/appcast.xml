@@ -7,6 +7,19 @@
     <language>en</language>
     <!-- items -->
     <item>
+      <title>Brim 1.4.1</title>
+      <pubDate>Sat, 05 Dec 2026 18:22:30 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.4.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+      <ul>
+        <li>Fixed the volume and brightness keys switching to the macOS HUD after Brim had been open for a while.</li>
+      </ul>
+      ]]></description>
+      <enclosure url="https://github.com/AndresPaladino/brim/releases/download/v1.4.1/Brim.zip" type="application/octet-stream" sparkle:edSignature="K/aArbAfJsABmGE9kSYVbBGD6gFn/Zdhn8GYFdJDiXRfAIDuU6Xx/PCMAWY42z+RC4viDFPaAvT0+B/lk+FYDQ==" length="4290748"/>
+    </item>
+    <item>
       <title>Brim 1.4</title>
       <pubDate>Mon, 02 Nov 2026 03:27:22 +0000</pubDate>
       <sparkle:version>5</sparkle:version>
