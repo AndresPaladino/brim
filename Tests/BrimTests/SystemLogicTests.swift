@@ -22,6 +22,27 @@ import AppKit
         #expect(ev((false, false, 50), (false, false, false, 49)) == nil) // just draining
     }
 
+    /// Charging pauses below the limit (charger blip, heat) are not "charged".
+    @Test func chargingPauseBelowLimitIsNotFull() {
+        #expect(PowerMonitor.event(from: (true, true, 54), to: (true, false, false, 54), chargeLimit: 80) == nil)
+        #expect(PowerMonitor.event(from: (true, true, 90), to: (true, false, false, 90), chargeLimit: 100) == nil)
+        guard case .full(79)? = PowerMonitor.event(from: (true, true, 79), to: (true, false, false, 79), chargeLimit: 80) else { Issue.record("one below"); return }
+        guard case .full(100)? = PowerMonitor.event(from: (true, true, 99), to: (true, false, false, 100), chargeLimit: 100) else { Issue.record("100"); return }
+    }
+
+    @Test func chargeLimitFromPowerdPolicies() throws {
+        func archive(_ objects: [Any]) throws -> Data {
+            try PropertyListSerialization.data(fromPropertyList: ["$objects": objects], format: .binary, options: 0)
+        }
+        #expect(PowerMonitor.chargeLimit(fromPolicies: try archive(["$null", ["soclimit": 85, "drain": true], "manualChargeLimit"])) == 85)
+        #expect(PowerMonitor.chargeLimit(fromPolicies: try archive([["soclimit": 95], ["soclimit": 80]])) == 80)
+        #expect(PowerMonitor.chargeLimit(fromPolicies: try archive(["$null", ["soclimit": 3]])) == nil) // nonsense
+        #expect(PowerMonitor.chargeLimit(fromPolicies: try archive(["$null"])) == nil)
+        #expect(PowerMonitor.chargeLimit(fromPolicies: Data("garbage".utf8)) == nil)
+        // The real file on this Mac, if any, must give a sane limit.
+        #expect((50...100).contains(PowerMonitor.chargeLimit()))
+    }
+
     @Test func lowBatteryCrossings() {
         guard case .low(20)? = ev((false, false, 21), (false, false, false, 20)) else { Issue.record("20"); return }
         guard case .low(10)? = ev((false, false, 11), (false, false, false, 10)) else { Issue.record("10"); return }

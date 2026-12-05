@@ -127,19 +127,41 @@ final class PowerMonitor {
         guard let now = Self.read() else { return }
         defer { last = (now.onAC, now.charging, now.percent) }
         guard let last else { return }
-        if let event = Self.event(from: last, to: now) { onEvent?(event) }
+        let limit = now.onAC && last.charging && !now.charging ? Self.chargeLimit() : Self.defaultChargeLimit
+        if let event = Self.event(from: last, to: now, chargeLimit: limit) { onEvent?(event) }
+    }
+
+    /// Apple's lowest stop point: the smallest manual limit, and where Optimized Battery Charging holds.
+    static let defaultChargeLimit = 80
+
+    /// The charge limit set in System Settings > Battery, from powerd's policies (an archived list of
+    /// ChargeCtrlPolicy, each with a "soclimit"). Undocumented, so anything unexpected falls back to 80 %.
+    static func chargeLimit() -> Int {
+        guard let prefs = NSDictionary(contentsOfFile: "/Library/Preferences/com.apple.powerd.charging.plist"),
+              let data = prefs["policies"] as? Data else { return defaultChargeLimit }
+        return chargeLimit(fromPolicies: data) ?? defaultChargeLimit
+    }
+
+    static func chargeLimit(fromPolicies data: Data) -> Int? {
+        guard let archive = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let objects = archive["$objects"] as? [Any] else { return nil }
+        let limits = objects.compactMap { ($0 as? [String: Any])?["soclimit"] as? Int }.filter { (50...100).contains($0) }
+        return limits.min()
     }
 
     /// The alert for a change in the power source, if any.
-    static func event(from last: (onAC: Bool, charging: Bool, percent: Int), to now: (onAC: Bool, charging: Bool, charged: Bool, percent: Int)) -> Event? {
+    /// `chargeLimit` keeps charging pauses below the limit (a flaky charger, heat) from passing as "charged".
+    static func event(from last: (onAC: Bool, charging: Bool, percent: Int), to now: (onAC: Bool, charging: Bool, charged: Bool, percent: Int),
+                      chargeLimit: Int = defaultChargeLimit) -> Event? {
         if now.onAC && !last.onAC {
             // Charging starts a moment after plugging in, so check "charged" instead of "charging".
             return .plugged(percent: now.percent, alreadyFull: now.charged || now.percent >= 100)
         } else if !now.onAC && last.onAC {
             return .unplugged(percent: now.percent)
         } else if now.onAC && last.charging && !now.charging {
-            // Still plugged in but no longer charging: the charge limit was reached.
-            return .full(percent: now.percent)
+            // Still plugged in but no longer charging: the charge limit was reached, if the battery is near it.
+            // The percentage can read one below the limit when charging stops.
+            return now.percent >= min(chargeLimit, 100) - 1 ? .full(percent: now.percent) : nil
         } else if !now.onAC, lowThresholds.contains(where: { last.percent > $0 && now.percent <= $0 }) {
             return .low(percent: now.percent)
         }
