@@ -7,6 +7,19 @@
     <language>en</language>
     <!-- items -->
     <item>
+      <title>Brim 1.4.2</title>
+      <pubDate>Sat, 05 Dec 2026 19:08:55 +0000</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>1.4.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+      <ul>
+        <li>Fixed "Charged" showing when charging paused before reaching the charge limit.</li>
+      </ul>
+      ]]></description>
+      <enclosure url="https://github.com/AndresPaladino/brim/releases/download/v1.4.2/Brim.zip" type="application/octet-stream" sparkle:edSignature="oPETqlb0DQu9qEimGgBzdOSpexDQ99svM3a74UorJzlqfLd4lYVKMx4LeDodKt9d6IZDxZNSBjTh+qdWV37CAg==" length="4293945"/>
+    </item>
+    <item>
       <title>Brim 1.4.1</title>
       <pubDate>Sat, 05 Dec 2026 18:22:30 +0000</pubDate>
       <sparkle:version>6</sparkle:version>
